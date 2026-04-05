@@ -107,6 +107,26 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 .modal .overtime-row { display: flex; gap: 8px; align-items: center; }
 .modal .overtime-row input { width: 80px; }
 .modal .overtime-row span { font-size: 0.8rem; color: var(--text2); }
+#bankMinSection { display: none; margin-top: 8px; }
+#bankMinSection.visible { display: block; }
+#bankMinSection .bank-row { display: flex; gap: 8px; align-items: center; }
+#bankMinSection .bank-row input { width: 100px; }
+#bankMinSection .bank-hint { font-size: 0.75rem; color: var(--text2); margin-top: 4px; }
+
+/* Smart counter */
+.smart-counter { display: inline-block; background: var(--smart); color: #065f46; padding: 4px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; margin-left: 12px; }
+.smart-counter.over { background: #fee2e2; color: #dc2626; }
+
+/* Upcoming events */
+.upcoming { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); margin-bottom: 24px; }
+.upcoming-list { list-style: none; padding: 0; }
+.upcoming-item { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+.upcoming-item:last-child { border-bottom: none; }
+.upcoming-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.upcoming-date { font-weight: 600; min-width: 140px; }
+.upcoming-type { color: var(--text2); font-size: 0.8rem; }
+.upcoming-note { color: var(--text2); font-size: 0.8rem; font-style: italic; margin-left: auto; }
+.upcoming-empty { color: var(--text2); font-size: 0.9rem; padding: 8px 0; }
 </style>
 </head>
 <body>
@@ -140,6 +160,9 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 </div>
 <div id="monthCal" class="month-calendar"></div>
 
+<h2>Prossimi Impegni</h2>
+<div id="upcoming" class="upcoming"></div>
+
 <h2>Riepilogo Mensile</h2>
 <div id="monthStats" class="month-stats"></div>
 
@@ -152,6 +175,14 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
     <div class="date-display" id="modalDate"></div>
     <label>Tipo giornata</label>
     <div class="type-options" id="typeOptions"></div>
+    <div id="bankMinSection">
+      <label>Minuti banca ore da usare</label>
+      <div class="bank-row">
+        <input type="number" id="bankMinInput" min="0" step="1" value="0">
+        <span>minuti</span>
+      </div>
+      <div class="bank-hint" id="bankMinHint">Giornata intera: --</div>
+    </div>
     <div id="overtimeSection">
       <label>Straordinario (minuti)</label>
       <div class="overtime-row">
@@ -179,7 +210,7 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 const YEAR = 2026;
 const MONTHS_IT = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const DAYS_SHORT = ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
-const WORK_MIN_MONTHU = 522; // 8h42m
+const WORK_MIN_MONTHU = 507; // 8h27m (8h42m - 15min pausa pranzo)
 const WORK_MIN_FRI = 312;   // 5h12m
 const VAC_COST_MONTHU = 1.25;
 const VAC_COST_FRI = 1;
@@ -291,7 +322,7 @@ function computeStats() {
         if(ds<=today) vacUsed+=cost; else vacPlanned+=cost;
       }
       if(info.type==='bank_hours' && isWorkday(ds)) {
-        bankUsed+=getWorkMinutes(ds);
+        bankUsed+=(info.bankMinutes!=null ? info.bankMinutes : getWorkMinutes(ds));
       }
       if(info.type==='unpaid_leave' && isWorkday(ds)) {
         unpaidUsed+=getWorkMinutes(ds);
@@ -318,6 +349,7 @@ function render() {
   renderLegend();
   renderAnnual();
   renderMonth();
+  renderUpcoming();
   renderMonthStats();
   renderSuggestions();
   saveState();
@@ -412,11 +444,27 @@ function renderMonth() {
     html+=`<div class="${cls.join(' ')}" style="background:${typeInfo.color}" onclick="openModal('${ds}')">
       <div class="day-num">${d}</div>
       <div class="day-type">${typeInfo.label}</div>
+      ${info.type==='bank_hours'?`<div class="day-note">${fmtMin(info.bankMinutes!=null?info.bankMinutes:getWorkMinutes(ds))}</div>`:''}
       ${info.notes?`<div class="day-note" title="${info.notes}">${info.notes}</div>`:''}
       ${info.overtime>0?`<div class="ot-badge">+${info.overtime}m</div>`:''}
     </div>`;
   }
   html+='</div>';
+
+  // Smart working counter for this month
+  let smartCount=0, totalWorkSmart=0;
+  for(let d2=1;d2<=dim;d2++){
+    const ds2=dateStr(YEAR,m,d2);
+    if(!isWorkday(ds2)) continue;
+    const info2=getDayInfo(ds2);
+    if(info2.type==='smart') smartCount++;
+    if(info2.type==='work'||info2.type==='smart') totalWorkSmart++;
+  }
+  const maxSmart=Math.min(SMART_MAX_DAYS,Math.floor(totalWorkSmart*SMART_MAX_PCT/100));
+  const pct=totalWorkSmart>0?Math.round(smartCount/totalWorkSmart*100):0;
+  const over=smartCount>maxSmart;
+  html+=`<div style="margin-top:8px;font-size:0.85rem;">Smart Working: <span class="smart-counter${over?' over':''}">${smartCount}/${maxSmart} giorni (${pct}%)</span></div>`;
+
   document.getElementById('monthCal').innerHTML=html;
 }
 
@@ -445,6 +493,48 @@ function renderMonthStats() {
   </table>`;
 }
 
+function renderUpcoming() {
+  const today=todayStr();
+  const events=[];
+  for(let m=0;m<12;m++){
+    const dim=daysInMonth(YEAR,m);
+    for(let d=1;d<=dim;d++){
+      const ds=dateStr(YEAR,m,d);
+      if(ds<=today) continue;
+      const info=getDayInfo(ds);
+      if(['vacation','bank_hours','unpaid_leave','company_closure'].includes(info.type)){
+        events.push({date:ds,type:info.type,notes:info.notes||'',bankMinutes:info.bankMinutes});
+      }
+      if(isHoliday(ds)&&!isWeekend(ds)){
+        events.push({date:ds,type:'holiday',notes:HOLIDAYS[ds]});
+      }
+    }
+  }
+  events.sort((a,b)=>a.date.localeCompare(b.date));
+  const shown=events.slice(0,15);
+  if(!shown.length){
+    document.getElementById('upcoming').innerHTML='<p class="upcoming-empty">Nessun impegno pianificato.</p>';
+    return;
+  }
+  const dayNames=['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'];
+  let html='<ul class="upcoming-list">';
+  for(const ev of shown){
+    const d=parseDate(ev.date);
+    const ti=DAY_TYPES[ev.type];
+    const dayName=dayNames[d.getDay()];
+    const bankInfo=ev.type==='bank_hours'?(ev.bankMinutes!=null?` (${fmtMin(ev.bankMinutes)})`:` (${fmtMin(getWorkMinutes(ev.date))} intera)`):'';
+    html+=`<li class="upcoming-item">
+      <span class="upcoming-dot" style="background:${ti.color}"></span>
+      <span class="upcoming-date">${dayName} ${d.getDate()} ${MONTHS_IT[d.getMonth()]}</span>
+      <span class="upcoming-type">${ti.label}${bankInfo}</span>
+      ${ev.notes?`<span class="upcoming-note">${ev.notes}</span>`:''}
+    </li>`;
+  }
+  html+='</ul>';
+  if(events.length>15) html+=`<p style="font-size:0.8rem;color:var(--text2);margin-top:8px;">...e altri ${events.length-15} eventi</p>`;
+  document.getElementById('upcoming').innerHTML=html;
+}
+
 function renderSuggestions() {
   const s=computeStats();
   const tips=[];
@@ -460,7 +550,7 @@ function renderSuggestions() {
       const info=getDayInfo(ds);
       if(info.overtime>0&&info.otDest==='bank') runningBank+=info.overtime;
       if(info.type==='bank_hours'&&isWorkday(ds)){
-        runningBank-=getWorkMinutes(ds);
+        runningBank-=(info.bankMinutes!=null ? info.bankMinutes : getWorkMinutes(ds));
         if(runningBank<0) bankDays.push({date:ds,deficit:-runningBank});
       }
     }
@@ -570,6 +660,18 @@ function openModal(ds) {
   }
   document.getElementById('typeOptions').innerHTML=typesHtml||(isWeekend(ds)?'<em>Weekend — non modificabile</em>':'<em>Festività</em>');
 
+  // Bank hours partial coverage
+  const fullDay=getWorkMinutes(ds);
+  const bankSec=document.getElementById('bankMinSection');
+  if(info.type==='bank_hours') {
+    bankSec.classList.add('visible');
+    document.getElementById('bankMinInput').value=info.bankMinutes!=null?info.bankMinutes:fullDay;
+  } else {
+    bankSec.classList.remove('visible');
+    document.getElementById('bankMinInput').value=fullDay;
+  }
+  document.getElementById('bankMinHint').textContent=`Giornata intera: ${fmtMin(fullDay)} | Usa 0 per solo permesso senza banca ore`;
+
   // Overtime
   document.getElementById('overtimeMin').value=info.overtime||0;
   document.getElementById('overtimeDest').value=info.otDest||'bank';
@@ -582,6 +684,16 @@ function openModal(ds) {
 function selectType(el) {
   document.querySelectorAll('.type-opt').forEach(e=>e.classList.remove('selected'));
   el.classList.add('selected');
+  // Show/hide bank minutes field
+  const bankSec=document.getElementById('bankMinSection');
+  if(el.dataset.type==='bank_hours') {
+    bankSec.classList.add('visible');
+    if(!document.getElementById('bankMinInput').value || document.getElementById('bankMinInput').value==='0') {
+      document.getElementById('bankMinInput').value=modalDate?getWorkMinutes(modalDate):507;
+    }
+  } else {
+    bankSec.classList.remove('visible');
+  }
 }
 
 function closeModal() {
@@ -601,8 +713,12 @@ function saveDay() {
     closeModal(); return;
   }
 
+  const bankMinutes=type==='bank_hours'?Math.max(0,parseInt(document.getElementById('bankMinInput').value)||0):undefined;
+
   if(!isWeekend(modalDate)&&!isHoliday(modalDate)) {
-    state.days[modalDate]={type,overtime,otDest,notes};
+    const dayData={type,overtime,otDest,notes};
+    if(bankMinutes!==undefined) dayData.bankMinutes=bankMinutes;
+    state.days[modalDate]=dayData;
   } else if(overtime>0||notes) {
     // Weekend/holiday with overtime
     state.days[modalDate]={type:isWeekend(modalDate)?'weekend':'holiday',overtime,otDest,notes};
