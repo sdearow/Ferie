@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ferie Tracker 2026</title>
+<style>
+:root {
+  --work: #dbeafe; --smart: #d1fae5; --vacation: #5eead4; --bank-hours: #c4b5fd;
+  --holiday: #fca5a5; --closure: #fde68a; --unpaid: #fed7aa; --weekend: #e5e7eb;
+  --overtime-dot: #f59e0b; --today-border: #2563eb;
+  --bg: #f8fafc; --card: #fff; --text: #1e293b; --text2: #64748b; --border: #e2e8f0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 20px; max-width: 1400px; margin: 0 auto; }
+h1 { font-size: 1.8rem; margin-bottom: 4px; }
+h2 { font-size: 1.3rem; margin: 24px 0 12px; color: var(--text); }
+h3 { font-size: 1.1rem; margin: 16px 0 8px; }
+.subtitle { color: var(--text2); margin-bottom: 20px; font-size: 0.9rem; }
+header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.header-actions button { padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+.header-actions button:hover { background: #f1f5f9; border-color: #94a3b8; }
+.header-actions input[type=file] { display: none; }
+
+/* Dashboard */
+.dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.dash-card { background: var(--card); border-radius: 12px; padding: 16px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+.dash-card .label { font-size: 0.8rem; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.dash-card .value { font-size: 1.8rem; font-weight: 700; }
+.dash-card .detail { font-size: 0.8rem; color: var(--text2); margin-top: 4px; }
+.dash-card .bar { height: 6px; background: #e2e8f0; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.dash-card .bar-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+.warn { color: #dc2626; }
+
+/* Legend */
+.legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; font-size: 0.8rem; }
+.legend-item { display: flex; align-items: center; gap: 4px; }
+.legend-color { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.1); }
+
+/* Annual View */
+.annual-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+@media (max-width: 900px) { .annual-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 500px) { .annual-grid { grid-template-columns: 1fr; } }
+.mini-month { background: var(--card); border-radius: 12px; padding: 12px; border: 1px solid var(--border); }
+.mini-month .month-name { font-weight: 600; font-size: 0.85rem; margin-bottom: 6px; text-align: center; }
+.mini-month .day-headers { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 2px; }
+.mini-month .day-headers span { font-size: 0.65rem; color: var(--text2); text-align: center; }
+.mini-month .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.mini-day { width: 100%; aspect-ratio: 1; border-radius: 3px; cursor: pointer; position: relative; font-size: 0.6rem; display: flex; align-items: center; justify-content: center; border: 1.5px solid transparent; transition: all 0.15s; }
+.mini-day:hover { opacity: 0.8; transform: scale(1.2); z-index: 2; }
+.mini-day.today { border-color: var(--today-border); font-weight: 700; }
+.mini-day.has-overtime::after { content: ''; position: absolute; top: 1px; right: 1px; width: 4px; height: 4px; border-radius: 50%; background: var(--overtime-dot); }
+.mini-day.empty { cursor: default; background: transparent !important; }
+.mini-day.empty:hover { transform: none; opacity: 1; }
+
+/* Monthly View */
+.month-nav { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.month-nav button { padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); cursor: pointer; font-size: 1rem; }
+.month-nav button:hover { background: #f1f5f9; }
+.month-nav .current-month { font-size: 1.2rem; font-weight: 600; min-width: 200px; text-align: center; }
+.month-calendar { background: var(--card); border-radius: 12px; padding: 16px; border: 1px solid var(--border); margin-bottom: 24px; }
+.month-headers { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; }
+.month-headers span { font-size: 0.8rem; font-weight: 600; color: var(--text2); text-align: center; padding: 4px; }
+.month-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.month-day { min-height: 70px; border-radius: 8px; padding: 6px; cursor: pointer; position: relative; border: 2px solid transparent; transition: all 0.15s; }
+.month-day:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.month-day.today { border-color: var(--today-border); }
+.month-day .day-num { font-size: 0.85rem; font-weight: 600; }
+.month-day .day-type { font-size: 0.65rem; color: rgba(0,0,0,0.5); margin-top: 2px; }
+.month-day .day-note { font-size: 0.6rem; color: rgba(0,0,0,0.4); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.month-day .ot-badge { position: absolute; top: 4px; right: 4px; background: var(--overtime-dot); color: #fff; font-size: 0.6rem; padding: 1px 4px; border-radius: 4px; font-weight: 600; }
+.month-day.empty { cursor: default; background: transparent !important; min-height: 0; }
+.month-day.empty:hover { box-shadow: none; }
+
+/* Suggestions */
+.suggestions { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); margin-bottom: 24px; }
+.suggestions ul { margin: 8px 0 8px 20px; font-size: 0.9rem; line-height: 1.6; }
+.suggestions .tip { background: #eff6ff; border-left: 3px solid #3b82f6; padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 8px 0; font-size: 0.85rem; }
+.suggestions .warning { background: #fef2f2; border-left: 3px solid #ef4444; }
+
+/* Month Stats */
+.month-stats { background: var(--card); border-radius: 12px; padding: 16px; border: 1px solid var(--border); margin-bottom: 24px; }
+.month-stats table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.month-stats th, .month-stats td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+.month-stats th { font-weight: 600; color: var(--text2); font-size: 0.75rem; text-transform: uppercase; }
+
+/* Modal */
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; }
+.modal-overlay.active { display: flex; }
+.modal { background: var(--card); border-radius: 16px; padding: 24px; max-width: 420px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+.modal h3 { margin-bottom: 16px; }
+.modal .date-display { color: var(--text2); font-size: 0.9rem; margin-bottom: 16px; }
+.modal label { display: block; font-size: 0.85rem; font-weight: 500; margin: 12px 0 4px; }
+.modal select, .modal input, .modal textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; font-family: inherit; }
+.modal textarea { height: 60px; resize: vertical; }
+.modal .modal-actions { display: flex; gap: 8px; margin-top: 16px; justify-content: flex-end; }
+.modal .modal-actions button { padding: 8px 20px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; font-size: 0.9rem; }
+.modal .btn-primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+.modal .btn-primary:hover { background: #1d4ed8; }
+.modal .btn-danger { background: #fee2e2; color: #dc2626; border-color: #fecaca; }
+.modal .btn-danger:hover { background: #fecaca; }
+.modal .type-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.modal .type-opt { padding: 8px; border-radius: 8px; border: 2px solid var(--border); cursor: pointer; text-align: center; font-size: 0.8rem; transition: all 0.15s; }
+.modal .type-opt:hover { border-color: #94a3b8; }
+.modal .type-opt.selected { border-color: #2563eb; background: #eff6ff; }
+.modal .overtime-row { display: flex; gap: 8px; align-items: center; }
+.modal .overtime-row input { width: 80px; }
+.modal .overtime-row span { font-size: 0.8rem; color: var(--text2); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Ferie Tracker 2026</h1>
+    <p class="subtitle">Gestione ferie, banca ore, straordinari e permessi</p>
+  </div>
+  <div class="header-actions">
+    <button onclick="exportJSON()">Esporta JSON</button>
+    <button onclick="document.getElementById('importFile').click()">Importa JSON</button>
+    <input type="file" id="importFile" accept=".json" onchange="importJSON(event)">
+    <button onclick="resetData()">Reset</button>
+  </div>
+</header>
+
+<div id="dashboard" class="dashboard"></div>
+
+<div class="legend" id="legend"></div>
+
+<h2>Vista Annuale</h2>
+<div id="annual" class="annual-grid"></div>
+
+<h2>Vista Mensile</h2>
+<div class="month-nav">
+  <button onclick="changeMonth(-1)">&larr;</button>
+  <span id="monthLabel" class="current-month"></span>
+  <button onclick="changeMonth(1)">&rarr;</button>
+  <button onclick="goToToday()" style="margin-left:auto;font-size:0.85rem;">Oggi</button>
+</div>
+<div id="monthCal" class="month-calendar"></div>
+
+<h2>Riepilogo Mensile</h2>
+<div id="monthStats" class="month-stats"></div>
+
+<h2>Suggerimenti</h2>
+<div id="suggestions" class="suggestions"></div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3>Modifica Giorno</h3>
+    <div class="date-display" id="modalDate"></div>
+    <label>Tipo giornata</label>
+    <div class="type-options" id="typeOptions"></div>
+    <div id="overtimeSection">
+      <label>Straordinario (minuti)</label>
+      <div class="overtime-row">
+        <input type="number" id="overtimeMin" min="0" step="30" value="0">
+        <span>in incrementi di 30 min</span>
+      </div>
+      <label style="margin-top:8px;">Destinazione straordinario</label>
+      <select id="overtimeDest">
+        <option value="bank">Banca Ore</option>
+        <option value="payment">In Pagamento</option>
+      </select>
+    </div>
+    <label>Note</label>
+    <textarea id="dayNotes" placeholder="Note opzionali..."></textarea>
+    <div class="modal-actions">
+      <button class="btn-danger" id="btnClearDay" onclick="clearDay()">Cancella</button>
+      <button onclick="closeModal()">Annulla</button>
+      <button class="btn-primary" onclick="saveDay()">Salva</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== CONFIG ====================
+const YEAR = 2026;
+const MONTHS_IT = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const DAYS_SHORT = ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+const WORK_MIN_MONTHU = 522; // 8h42m
+const WORK_MIN_FRI = 312;   // 5h12m
+const VAC_COST_MONTHU = 1.25;
+const VAC_COST_FRI = 1;
+const VACATION_TOTAL = 33.5; // 33 + 0.5 residuo
+const BANK_HOURS_INITIAL = 1261; // 21h01m in minuti
+const UNPAID_MONTHLY = 480; // 8h in minuti
+const SMART_MAX_PCT = 50;
+const SMART_MAX_DAYS = 13;
+
+const HOLIDAYS = {
+  '2026-01-01':'Capodanno','2026-01-06':'Epifania',
+  '2026-04-05':'Pasqua','2026-04-06':'Lunedì dell\'Angelo',
+  '2026-04-25':'Festa della Liberazione','2026-05-01':'Festa del Lavoro',
+  '2026-05-26':'Santo Patrono','2026-06-02':'Festa della Repubblica',
+  '2026-06-29':'Santo Patrono','2026-08-15':'Ferragosto',
+  '2026-11-01':'Tutti i Santi','2026-12-08':'Immacolata Concezione',
+  '2026-12-25':'Natale','2026-12-26':'Santo Stefano'
+};
+
+const COMPANY_CLOSURES = new Set([
+  '2026-05-25','2026-06-01',
+  '2026-08-10','2026-08-11','2026-08-12','2026-08-13','2026-08-14',
+  '2026-12-07','2026-12-24','2026-12-31'
+]);
+
+const DAY_TYPES = {
+  work:{label:'Lavorativo',color:'var(--work)'},
+  smart:{label:'Smart Working',color:'var(--smart)'},
+  vacation:{label:'Ferie',color:'var(--vacation)'},
+  bank_hours:{label:'Banca Ore',color:'var(--bank-hours)'},
+  holiday:{label:'Festività',color:'var(--holiday)'},
+  company_closure:{label:'Chiusura Aziendale',color:'var(--closure)'},
+  unpaid_leave:{label:'Permesso Non Retr.',color:'var(--unpaid)'},
+  weekend:{label:'Weekend',color:'var(--weekend)'}
+};
+
+const EDITABLE_TYPES = ['work','smart','vacation','bank_hours','company_closure','unpaid_leave'];
+
+// ==================== STATE ====================
+let state = loadState() || getDefaultState();
+let currentMonth = new Date().getMonth(); // 0-indexed
+
+function getDefaultState() {
+  return {
+    days: {
+      '2026-03-31':{type:'vacation',overtime:0,otDest:'bank',notes:''},
+      '2026-04-03':{type:'vacation',overtime:0,otDest:'bank',notes:'Chiusura aziendale'},
+      '2026-04-07':{type:'vacation',overtime:0,otDest:'bank',notes:''},
+      '2026-04-17':{type:'bank_hours',overtime:0,otDest:'bank',notes:'Lavoro esterno'},
+      '2026-04-24':{type:'bank_hours',overtime:0,otDest:'bank',notes:'Lavoro esterno'},
+      '2026-05-04':{type:'vacation',overtime:0,otDest:'bank',notes:'Compleanno'},
+      '2026-05-05':{type:'vacation',overtime:0,otDest:'bank',notes:'Compleanno'},
+      '2026-05-08':{type:'bank_hours',overtime:0,otDest:'bank',notes:'Lavoro esterno'},
+      '2026-05-15':{type:'bank_hours',overtime:0,otDest:'bank',notes:'Lavoro esterno'},
+      '2026-05-18':{type:'vacation',overtime:0,otDest:'bank',notes:'Lavoro esterno (lun)'},
+      '2026-05-22':{type:'bank_hours',overtime:0,otDest:'bank',notes:'Lavoro esterno'}
+    },
+    bankHoursInitial: BANK_HOURS_INITIAL,
+    overtimePaymentTotal: 360 // 6h già in pagamento
+  };
+}
+
+// ==================== DATE UTILS ====================
+function dateStr(y,m,d) {
+  return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+function parseDate(s) { const p=s.split('-'); return new Date(+p[0],+p[1]-1,+p[2]); }
+function getDow(s) { return parseDate(s).getDay(); } // 0=Sun
+function isWeekend(s) { const d=getDow(s); return d===0||d===6; }
+function isHoliday(s) { return s in HOLIDAYS; }
+function isClosure(s) { return COMPANY_CLOSURES.has(s); }
+function isWorkday(s) { return !isWeekend(s) && !isHoliday(s); }
+function isFriday(s) { return getDow(s)===5; }
+function getWorkMinutes(s) { return isFriday(s) ? WORK_MIN_FRI : WORK_MIN_MONTHU; }
+function getVacCost(s) { return isFriday(s) ? VAC_COST_FRI : VAC_COST_MONTHU; }
+function daysInMonth(y,m) { return new Date(y,m+1,0).getDate(); }
+function todayStr() {
+  const t=new Date(); return dateStr(t.getFullYear(),t.getMonth(),t.getDate());
+}
+function fmtMin(m) {
+  if(m<0) return '-'+fmtMin(-m);
+  const h=Math.floor(m/60); const mm=Math.round(m%60);
+  return `${h}h${String(mm).padStart(2,'0')}m`;
+}
+
+function getDayInfo(ds) {
+  if(isWeekend(ds)) return {type:'weekend',overtime:0,otDest:'bank',notes:''};
+  if(isHoliday(ds)) return {type:'holiday',overtime:0,otDest:'bank',notes:HOLIDAYS[ds]};
+  if(state.days[ds]) return state.days[ds];
+  if(isClosure(ds)) return {type:'company_closure',overtime:0,otDest:'bank',notes:'Chiusura aziendale'};
+  return {type:'work',overtime:0,otDest:'bank',notes:''};
+}
+
+// ==================== STATS ====================
+function computeStats() {
+  let vacUsed=0, vacPlanned=0, bankUsed=0, bankAdded=0, otPayment=state.overtimePaymentTotal||0;
+  let unpaidUsed=0, smartDays={};
+  const today = todayStr();
+
+  // Iterate all days of the year
+  for(let m=0;m<12;m++) {
+    const dim=daysInMonth(YEAR,m);
+    let smartCount=0;
+    for(let d=1;d<=dim;d++) {
+      const ds=dateStr(YEAR,m,d);
+      const info=getDayInfo(ds);
+      if(info.type==='vacation' && isWorkday(ds)) {
+        const cost=getVacCost(ds);
+        if(ds<=today) vacUsed+=cost; else vacPlanned+=cost;
+      }
+      if(info.type==='bank_hours' && isWorkday(ds)) {
+        bankUsed+=getWorkMinutes(ds);
+      }
+      if(info.type==='unpaid_leave' && isWorkday(ds)) {
+        unpaidUsed+=getWorkMinutes(ds);
+      }
+      if(info.type==='smart') smartCount++;
+      if(info.overtime && info.overtime>0) {
+        if(info.otDest==='bank') bankAdded+=info.overtime;
+        // payment tracked separately
+      }
+    }
+    smartDays[m]=smartCount;
+  }
+
+  const vacTotal=VACATION_TOTAL;
+  const vacRemaining=vacTotal-vacUsed-vacPlanned;
+  const bankBalance=state.bankHoursInitial+bankAdded-bankUsed;
+
+  return {vacTotal,vacUsed,vacPlanned,vacRemaining,bankBalance,bankUsed,bankAdded,otPayment,unpaidUsed,smartDays};
+}
+
+// ==================== RENDERING ====================
+function render() {
+  renderDashboard();
+  renderLegend();
+  renderAnnual();
+  renderMonth();
+  renderMonthStats();
+  renderSuggestions();
+  saveState();
+}
+
+function renderDashboard() {
+  const s=computeStats();
+  const pctVac=((s.vacUsed+s.vacPlanned)/s.vacTotal*100).toFixed(0);
+  document.getElementById('dashboard').innerHTML=`
+    <div class="dash-card">
+      <div class="label">Ferie Totali</div>
+      <div class="value">${s.vacTotal}</div>
+      <div class="detail">gg (incl. 0.5 residuo 2025)</div>
+    </div>
+    <div class="dash-card">
+      <div class="label">Ferie Usate</div>
+      <div class="value">${s.vacUsed.toFixed(2)}</div>
+      <div class="detail">gg consumati</div>
+    </div>
+    <div class="dash-card">
+      <div class="label">Ferie Pianificate</div>
+      <div class="value">${s.vacPlanned.toFixed(2)}</div>
+      <div class="detail">gg futuri</div>
+    </div>
+    <div class="dash-card">
+      <div class="label">Ferie Rimanenti</div>
+      <div class="value ${s.vacRemaining<5?'warn':''}">${s.vacRemaining.toFixed(2)}</div>
+      <div class="detail">gg da pianificare</div>
+      <div class="bar"><div class="bar-fill" style="width:${Math.min(100,pctVac)}%;background:${s.vacRemaining<5?'#dc2626':'#2563eb'}"></div></div>
+    </div>
+    <div class="dash-card">
+      <div class="label">Banca Ore</div>
+      <div class="value ${s.bankBalance<0?'warn':''}">${fmtMin(s.bankBalance)}</div>
+      <div class="detail">Usate: ${fmtMin(s.bankUsed)} | Aggiunte: ${fmtMin(s.bankAdded)}</div>
+    </div>
+    <div class="dash-card">
+      <div class="label">Straordinario Pagato</div>
+      <div class="value">${fmtMin(s.otPayment)}</div>
+      <div class="detail">max 12h/mese</div>
+    </div>
+  `;
+}
+
+function renderLegend() {
+  document.getElementById('legend').innerHTML=Object.entries(DAY_TYPES).map(([k,v])=>
+    `<span class="legend-item"><span class="legend-color" style="background:${v.color}"></span>${v.label}</span>`
+  ).join('')+`<span class="legend-item"><span class="legend-color" style="background:var(--overtime-dot)"></span>Straordinario</span>`;
+}
+
+function renderAnnual() {
+  const today=todayStr();
+  let html='';
+  for(let m=0;m<12;m++) {
+    html+=`<div class="mini-month"><div class="month-name">${MONTHS_IT[m]}</div>`;
+    html+='<div class="day-headers">'+DAYS_SHORT.map(d=>`<span>${d[0]}</span>`).join('')+'</div>';
+    html+='<div class="days-grid">';
+    const first=new Date(YEAR,m,1).getDay();
+    const offset=(first===0?6:first-1);
+    for(let i=0;i<offset;i++) html+='<div class="mini-day empty"></div>';
+    const dim=daysInMonth(YEAR,m);
+    for(let d=1;d<=dim;d++) {
+      const ds=dateStr(YEAR,m,d);
+      const info=getDayInfo(ds);
+      const typeInfo=DAY_TYPES[info.type]||DAY_TYPES.work;
+      const cls=['mini-day'];
+      if(ds===today) cls.push('today');
+      if(info.overtime>0) cls.push('has-overtime');
+      const title=`${d} ${MONTHS_IT[m]} - ${typeInfo.label}${info.notes?' - '+info.notes:''}`;
+      html+=`<div class="${cls.join(' ')}" style="background:${typeInfo.color}" title="${title}" onclick="openModal('${ds}')">${d}</div>`;
+    }
+    html+='</div></div>';
+  }
+  document.getElementById('annual').innerHTML=html;
+}
+
+function renderMonth() {
+  const m=currentMonth;
+  document.getElementById('monthLabel').textContent=`${MONTHS_IT[m]} ${YEAR}`;
+  const today=todayStr();
+  let html='<div class="month-headers">'+DAYS_SHORT.map(d=>`<span>${d}</span>`).join('')+'</div>';
+  html+='<div class="month-days">';
+  const first=new Date(YEAR,m,1).getDay();
+  const offset=(first===0?6:first-1);
+  for(let i=0;i<offset;i++) html+='<div class="month-day empty"></div>';
+  const dim=daysInMonth(YEAR,m);
+  for(let d=1;d<=dim;d++) {
+    const ds=dateStr(YEAR,m,d);
+    const info=getDayInfo(ds);
+    const typeInfo=DAY_TYPES[info.type]||DAY_TYPES.work;
+    const cls=['month-day'];
+    if(ds===today) cls.push('today');
+    html+=`<div class="${cls.join(' ')}" style="background:${typeInfo.color}" onclick="openModal('${ds}')">
+      <div class="day-num">${d}</div>
+      <div class="day-type">${typeInfo.label}</div>
+      ${info.notes?`<div class="day-note" title="${info.notes}">${info.notes}</div>`:''}
+      ${info.overtime>0?`<div class="ot-badge">+${info.overtime}m</div>`:''}
+    </div>`;
+  }
+  html+='</div>';
+  document.getElementById('monthCal').innerHTML=html;
+}
+
+function renderMonthStats() {
+  let rows='';
+  for(let m=0;m<12;m++) {
+    const dim=daysInMonth(YEAR,m);
+    let workD=0,smartD=0,vacD=0,bankD=0,closureD=0,unpaidD=0,holD=0,otMin=0,vacCost=0;
+    for(let d=1;d<=dim;d++) {
+      const ds=dateStr(YEAR,m,d);
+      const info=getDayInfo(ds);
+      if(info.type==='work') workD++;
+      if(info.type==='smart') smartD++;
+      if(info.type==='vacation'&&isWorkday(ds)){vacD++;vacCost+=getVacCost(ds);}
+      if(info.type==='bank_hours'&&isWorkday(ds)) bankD++;
+      if(info.type==='company_closure') closureD++;
+      if(info.type==='unpaid_leave') unpaidD++;
+      if(info.type==='holiday'&&!isWeekend(ds)) holD++;
+      if(info.overtime>0) otMin+=info.overtime;
+    }
+    rows+=`<tr><td><strong>${MONTHS_IT[m]}</strong></td><td>${workD}</td><td>${smartD}</td><td>${vacD} (${vacCost.toFixed(2)} gg)</td><td>${bankD}</td><td>${holD}</td><td>${closureD}</td><td>${unpaidD}</td><td>${otMin>0?fmtMin(otMin):'-'}</td></tr>`;
+  }
+  document.getElementById('monthStats').innerHTML=`<table>
+    <tr><th>Mese</th><th>Lavoro</th><th>Smart</th><th>Ferie</th><th>Banca Ore</th><th>Festività</th><th>Chiusure</th><th>Perm.NR</th><th>Straord.</th></tr>
+    ${rows}
+  </table>`;
+}
+
+function renderSuggestions() {
+  const s=computeStats();
+  const tips=[];
+  const warnings=[];
+
+  // Bank hours warnings
+  let runningBank=state.bankHoursInitial;
+  const bankDays=[];
+  for(let m=0;m<12;m++){
+    const dim=daysInMonth(YEAR,m);
+    for(let d=1;d<=dim;d++){
+      const ds=dateStr(YEAR,m,d);
+      const info=getDayInfo(ds);
+      if(info.overtime>0&&info.otDest==='bank') runningBank+=info.overtime;
+      if(info.type==='bank_hours'&&isWorkday(ds)){
+        runningBank-=getWorkMinutes(ds);
+        if(runningBank<0) bankDays.push({date:ds,deficit:-runningBank});
+      }
+    }
+  }
+  if(bankDays.length>0) {
+    const first=bankDays[0];
+    warnings.push(`Banca ore insufficiente dal ${formatDateIt(first.date)}! Deficit di ${fmtMin(first.deficit)}. Accumula straordinario prima di quella data o usa ferie.`);
+  }
+
+  // Vacation budget
+  if(s.vacRemaining>0) {
+    tips.push(`Hai ancora <strong>${s.vacRemaining.toFixed(2)} giorni</strong> di ferie da pianificare.`);
+  }
+  if(s.vacRemaining<0) {
+    warnings.push(`Hai pianificato ${(-s.vacRemaining).toFixed(2)} giorni di ferie in più rispetto al budget!`);
+  }
+
+  // August suggestion
+  let augVacDays=0;
+  for(let d=1;d<=31;d++){
+    const ds=dateStr(YEAR,7,d);
+    const info=getDayInfo(ds);
+    if(info.type==='vacation'&&isWorkday(ds)) augVacDays++;
+  }
+  if(augVacDays<10) {
+    const augWorkDays=[];
+    for(let d=1;d<=31;d++){
+      const ds=dateStr(YEAR,7,d);
+      if(isWorkday(ds)) augWorkDays.push(ds);
+    }
+    tips.push(`<strong>Agosto:</strong> Hai ${augWorkDays.length} giorni lavorativi. Suggerimento: prendi ferie dal 3 al 14 agosto (2 settimane, costo ~12 gg ferie incl. chiusura aziendale 10-14). I restanti ~11 giorni puoi coprirli con ~5-6 giorni di smart working (50%).`);
+  }
+
+  // Bridge days (ponti)
+  const bridges=[];
+  // Apr 6 Mon holiday → Apr 3 Fri could be bridge (already vacation)
+  // May 1 Fri holiday → could bridge with May 4 Mon
+  // May 26 Tue holiday → May 25 Mon closure already
+  // Jun 2 Tue holiday → Jun 1 Mon closure already
+  // Jun 29 Mon holiday → no bridge needed
+  // Dec 8 Tue → Dec 7 Mon closure
+  // Dec 25 Fri → Dec 24 Thu closure, Dec 28 Mon could be bridge
+  const potentialBridges = [
+    {date:'2026-12-28',reason:'Ponte tra Natale (25) e Capodanno, il lunedì 28 dicembre'},
+    {date:'2026-12-29',reason:'Ponte 29 dicembre (martedì)'},
+    {date:'2026-12-30',reason:'Ponte 30 dicembre (mercoledì)'},
+  ];
+  for(const b of potentialBridges) {
+    const info=getDayInfo(b.date);
+    if(info.type==='work'&&isWorkday(b.date)) {
+      bridges.push(b.reason);
+    }
+  }
+  if(bridges.length) tips.push(`<strong>Ponti suggeriti:</strong> ${bridges.join('; ')}`);
+
+  // Smart working per month check
+  for(let m=0;m<12;m++){
+    if(!s.smartDays[m]) continue;
+    const dim=daysInMonth(YEAR,m);
+    let totalWork=0;
+    for(let d=1;d<=dim;d++){
+      const ds=dateStr(YEAR,m,d);
+      if(isWorkday(ds)){
+        const info=getDayInfo(ds);
+        if(info.type==='work'||info.type==='smart') totalWork++;
+      }
+    }
+    const maxSmart=Math.min(SMART_MAX_DAYS,Math.floor(totalWork*SMART_MAX_PCT/100));
+    if(s.smartDays[m]>maxSmart) {
+      warnings.push(`${MONTHS_IT[m]}: ${s.smartDays[m]} giorni smart working superano il limite (max ${maxSmart}).`);
+    }
+  }
+
+  let html='';
+  if(warnings.length) html+=warnings.map(w=>`<div class="tip warning">${w}</div>`).join('');
+  if(tips.length) html+='<ul>'+tips.map(t=>`<li>${t}</li>`).join('')+'</ul>';
+  if(!warnings.length&&!tips.length) html='<p>Tutto in ordine! Nessun suggerimento al momento.</p>';
+  document.getElementById('suggestions').innerHTML=html;
+}
+
+function formatDateIt(ds) {
+  const d=parseDate(ds);
+  return `${d.getDate()} ${MONTHS_IT[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+// ==================== NAVIGATION ====================
+function changeMonth(delta) { currentMonth=Math.max(0,Math.min(11,currentMonth+delta)); renderMonth(); }
+function goToToday() { currentMonth=new Date().getMonth(); renderMonth(); }
+
+// ==================== MODAL ====================
+let modalDate=null;
+function openModal(ds) {
+  if(isWeekend(ds)) {
+    // Allow overtime on weekends
+  }
+  modalDate=ds;
+  const info=getDayInfo(ds);
+  document.getElementById('modalDate').textContent=formatDateIt(ds)+(isHoliday(ds)?' — '+HOLIDAYS[ds]:'');
+
+  // Type options
+  const types=isWeekend(ds)||isHoliday(ds)?[]:[...EDITABLE_TYPES];
+  let typesHtml='';
+  for(const t of types) {
+    const ti=DAY_TYPES[t];
+    const sel=info.type===t?'selected':'';
+    typesHtml+=`<div class="type-opt ${sel}" style="border-left:4px solid ${ti.color}" data-type="${t}" onclick="selectType(this)">${ti.label}</div>`;
+  }
+  document.getElementById('typeOptions').innerHTML=typesHtml||(isWeekend(ds)?'<em>Weekend — non modificabile</em>':'<em>Festività</em>');
+
+  // Overtime
+  document.getElementById('overtimeMin').value=info.overtime||0;
+  document.getElementById('overtimeDest').value=info.otDest||'bank';
+  document.getElementById('dayNotes').value=info.notes||'';
+  document.getElementById('btnClearDay').style.display=state.days[ds]?'inline-block':'none';
+
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function selectType(el) {
+  document.querySelectorAll('.type-opt').forEach(e=>e.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+  modalDate=null;
+}
+
+function saveDay() {
+  if(!modalDate) return;
+  const selType=document.querySelector('.type-opt.selected');
+  const type=selType?selType.dataset.type:getDayInfo(modalDate).type;
+  const overtime=Math.max(0,Math.round(parseInt(document.getElementById('overtimeMin').value)||0));
+  const otDest=document.getElementById('overtimeDest').value;
+  const notes=document.getElementById('dayNotes').value.trim();
+
+  if(isWeekend(modalDate)&&overtime===0&&!notes) {
+    closeModal(); return;
+  }
+
+  if(!isWeekend(modalDate)&&!isHoliday(modalDate)) {
+    state.days[modalDate]={type,overtime,otDest,notes};
+  } else if(overtime>0||notes) {
+    // Weekend/holiday with overtime
+    state.days[modalDate]={type:isWeekend(modalDate)?'weekend':'holiday',overtime,otDest,notes};
+  }
+  closeModal();
+  render();
+}
+
+function clearDay() {
+  if(modalDate&&state.days[modalDate]) {
+    delete state.days[modalDate];
+  }
+  closeModal();
+  render();
+}
+
+// ==================== PERSISTENCE ====================
+function saveState() {
+  try { localStorage.setItem('ferieTracker2026',JSON.stringify(state)); } catch(e){}
+}
+function loadState() {
+  try {
+    const d=localStorage.getItem('ferieTracker2026');
+    return d?JSON.parse(d):null;
+  } catch(e){ return null; }
+}
+function exportJSON() {
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='ferie_2026_backup.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importJSON(e) {
+  const file=e.target.files[0];
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try {
+      state=JSON.parse(ev.target.result);
+      render();
+      alert('Dati importati con successo!');
+    } catch(err){ alert('Errore nel file JSON.'); }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+function resetData() {
+  if(confirm('Sei sicura? Tutti i dati verranno resettati ai valori iniziali.')) {
+    state=getDefaultState();
+    render();
+  }
+}
+
+// ==================== INIT ====================
+render();
+</script>
+</body>
+</html>
